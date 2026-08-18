@@ -1,0 +1,10 @@
+build/
+*.out
+coverage.out
+*.exe
+*.test
+*.prof
+vendor/
+.env
+*.log
+.DS_Store

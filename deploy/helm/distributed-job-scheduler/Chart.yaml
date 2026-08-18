@@ -1,0 +1,6 @@
+apiVersion: v2
+name: distributed-job-scheduler
+description: A Helm chart for distributed job scheduler
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

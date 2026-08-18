@@ -1,0 +1,106 @@
+version: '3.8'
+
+services:
+  # etcd for leader election and coordination
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.13
+    container_name: scheduler-etcd
+    environment:
+      - ETCD_AUTO_COMPACTION_MODE=revision
+      - ETCD_AUTO_COMPACTION_RETENTION=1000
+      - ETCD_QUOTA_BACKEND_BYTES=4294967296
+    command:
+      - etcd
+      - --name=etcd0
+      - --data-dir=/etcd-data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://0.0.0.0:2379
+    ports:
+      - "2379:2379"
+    volumes:
+      - etcd-data:/etcd-data
+
+  # Redis for task queue
+  redis:
+    image: redis:7-alpine
+    container_name: scheduler-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+
+  # PostgreSQL for persistence
+  postgres:
+    image: postgres:16-alpine
+    container_name: scheduler-postgres
+    environment:
+      - POSTGRES_DB=scheduler
+      - POSTGRES_USER=scheduler
+      - POSTGRES_PASSWORD=scheduler
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  # Scheduler (leader node)
+  scheduler:
+    build: .
+    container_name: scheduler-leader
+    environment:
+      - NODE_ID=node-1
+      - ETCD_ENDPOINTS=etcd:2379
+      - REDIS_ADDR=redis:6379
+      - POSTGRES_DSN=host=postgres port=5432 user=scheduler password=scheduler dbname=scheduler sslmode=disable
+      - HTTP_PORT=8080
+      - GRPC_PORT=9090
+      - METRICS_PORT=2112
+      - LOG_LEVEL=info
+    ports:
+      - "8080:8080"
+      - "9090:9090"
+      - "2112:2112"
+    depends_on:
+      - etcd
+      - redis
+      - postgres
+    entrypoint: ["scheduler"]
+
+  # Worker nodes (scale with docker-compose up --scale worker=3)
+  worker:
+    build: .
+    environment:
+      - ETCD_ENDPOINTS=etcd:2379
+      - REDIS_ADDR=redis:6379
+      - POSTGRES_DSN=host=postgres port=5432 user=scheduler password=scheduler dbname=scheduler sslmode=disable
+      - LOG_LEVEL=info
+    depends_on:
+      - etcd
+      - redis
+      - postgres
+    entrypoint: ["worker"]
+
+  # Prometheus for metrics collection
+  prometheus:
+    image: prom/prometheus:v2.51.0
+    container_name: scheduler-prometheus
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9091:9090"
+
+  # Grafana for visualization
+  grafana:
+    image: grafana/grafana:10.4.0
+    container_name: scheduler-grafana
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+
+volumes:
+  etcd-data:
+  redis-data:
+  postgres-data:
+  grafana-data:

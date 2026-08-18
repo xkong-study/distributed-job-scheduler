@@ -1,0 +1,81 @@
+replicaCount: 1
+
+image:
+  repository: distributed-job-scheduler
+  pullPolicy: IfNotPresent
+  tag: "latest"
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podSecurityContext: {}
+securityContext: {}
+
+service:
+  type: ClusterIP
+  httpPort: 8080
+  grpcPort: 9090
+  metricsPort: 2112
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: scheduler.local
+      paths:
+        - path: /
+          pathType: ImplementationSpecific
+  tls: []
+
+resources:
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+  requests:
+    cpu: 500m
+    memory: 512Mi
+
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 80
+  targetMemoryUtilizationPercentage: 80
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+env:
+  LOG_LEVEL: info
+  TICK_INTERVAL_MS: "1000"
+  MAX_CONCURRENT_JOBS: "100"
+
+externalServices:
+  etcd:
+    endpoints: "etcd:2379"
+  redis:
+    addr: "redis:6379"
+    password: ""
+    db: "0"
+  postgres:
+    dsn: "host=postgres port=5432 user=scheduler password=scheduler dbname=scheduler sslmode=disable"
+
+worker:
+  enabled: true
+  replicaCount: 3
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 250m
+      memory: 256Mi
